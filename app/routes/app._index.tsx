@@ -1,254 +1,151 @@
-import { useEffect } from "react";
-import type {
-  ActionFunctionArgs,
-  HeadersFunction,
-  LoaderFunctionArgs,
-} from "react-router";
-import { useFetcher } from "react-router";
-import { useAppBridge } from "@shopify/app-bridge-react";
-import { authenticate } from "../shopify.server";
+import type { HeadersFunction, LoaderFunctionArgs } from "react-router";
+import { Link, useLoaderData } from "react-router";
 import { boundary } from "@shopify/shopify-app-react-router/server";
+import { ApiErrorBanner, formatGiftCardCount, formatMoney, GiftCardTable } from "../components/gift-card-ui";
+import { authenticate } from "../shopify.server";
+import {
+  getDashboardData,
+  toUserFacingShopifyError,
+  type DashboardData,
+} from "../services/gift-cards.server";
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
-  await authenticate.admin(request);
-
-  return null;
-};
-
-export const action = async ({ request }: ActionFunctionArgs) => {
   const { admin } = await authenticate.admin(request);
-  const color = ["Red", "Orange", "Yellow", "Green"][
-    Math.floor(Math.random() * 4)
-  ];
-  const response = await admin.graphql(
-    `#graphql
-      mutation populateProduct($product: ProductCreateInput!) {
-        productCreate(product: $product) {
-          product {
-            id
-            title
-            handle
-            status
-            variants(first: 10) {
-              edges {
-                node {
-                  id
-                  price
-                  barcode
-                  createdAt
-                }
-              }
-            }
-          }
-        }
-      }`,
-    {
-      variables: {
-        product: {
-          title: `${color} Snowboard`,
-        },
-      },
-    },
-  );
-  const responseJson = await response.json();
 
-  const product = responseJson.data!.productCreate!.product!;
-  const variantId = product.variants.edges[0]!.node!.id!;
-
-  const variantResponse = await admin.graphql(
-    `#graphql
-    mutation shopifyReactRouterTemplateUpdateVariant($productId: ID!, $variants: [ProductVariantsBulkInput!]!) {
-      productVariantsBulkUpdate(productId: $productId, variants: $variants) {
-        productVariants {
-          id
-          price
-          barcode
-          createdAt
-        }
-      }
-    }`,
-    {
-      variables: {
-        productId: product.id,
-        variants: [{ id: variantId, price: "100.00" }],
-      },
-    },
-  );
-
-  const variantResponseJson = await variantResponse.json();
-
-  return {
-    product: responseJson!.data!.productCreate!.product,
-    variant:
-      variantResponseJson!.data!.productVariantsBulkUpdate!.productVariants,
-  };
+  try {
+    return { dashboard: await getDashboardData(admin), error: null };
+  } catch (error) {
+    return {
+      dashboard: null as DashboardData | null,
+      error: toUserFacingShopifyError(error),
+    };
+  }
 };
 
-export default function Index() {
-  const fetcher = useFetcher<typeof action>();
-
-  const shopify = useAppBridge();
-  const isLoading =
-    ["loading", "submitting"].includes(fetcher.state) &&
-    fetcher.formMethod === "POST";
-
-  useEffect(() => {
-    if (fetcher.data?.product?.id) {
-      shopify.toast.show("Product created");
-    }
-  }, [fetcher.data?.product?.id, shopify]);
-
-  const generateProduct = () => fetcher.submit({}, { method: "POST" });
+export default function DashboardPage() {
+  const { dashboard, error } = useLoaderData<typeof loader>();
 
   return (
-    <s-page heading="Shopify app template">
-      <s-button slot="primary-action" onClick={generateProduct}>
-        Generate a product
-      </s-button>
+    <s-page heading="Dashboard">
+      <main className="admin-page">
+        <div className="admin-page__intro">
+          <s-paragraph>Manage and monitor your store&apos;s gift cards.</s-paragraph>
+        </div>
 
-      <s-section heading="Congrats on creating a new Shopify app 🎉">
-        <s-paragraph>
-          This embedded app template uses{" "}
-          <s-link
-            href="https://shopify.dev/docs/apps/tools/app-bridge"
-            target="_blank"
-          >
-            App Bridge
-          </s-link>{" "}
-          interface examples like an{" "}
-          <s-link href="/app/additional">additional page in the app nav</s-link>
-          , as well as an{" "}
-          <s-link
-            href="https://shopify.dev/docs/api/admin-graphql"
-            target="_blank"
-          >
-            Admin GraphQL
-          </s-link>{" "}
-          mutation demo, to provide a starting point for app development.
-        </s-paragraph>
-      </s-section>
-      <s-section heading="Get started with products">
-        <s-paragraph>
-          Generate a product with GraphQL and get the JSON output for that
-          product. Learn more about the{" "}
-          <s-link
-            href="https://shopify.dev/docs/api/admin-graphql/latest/mutations/productCreate"
-            target="_blank"
-          >
-            productCreate
-          </s-link>{" "}
-          mutation in our API references.
-        </s-paragraph>
-        <s-stack direction="inline" gap="base">
-          <s-button
-            onClick={generateProduct}
-            {...(isLoading ? { loading: true } : {})}
-          >
-            Generate a product
+        <div className="admin-page__actions">
+          <s-button onClick={() => window.location.reload()}>
+            <s-icon type="refresh" /> Refresh
           </s-button>
-          {fetcher.data?.product && (
-            <s-button
-              onClick={() => {
-                shopify.intents.invoke?.("edit:shopify/Product", {
-                  value: fetcher.data?.product?.id,
-                });
-              }}
-              target="_blank"
-              variant="tertiary"
-            >
-              Edit product
-            </s-button>
-          )}
-        </s-stack>
-        {fetcher.data?.product && (
-          <s-section heading="productCreate mutation">
-            <s-stack direction="block" gap="base">
-              <s-box
-                padding="base"
-                borderWidth="base"
-                borderRadius="base"
-                background="subdued"
-              >
-                <pre style={{ margin: 0 }}>
-                  <code>{JSON.stringify(fetcher.data.product, null, 2)}</code>
-                </pre>
-              </s-box>
+        </div>
 
-              <s-heading>productVariantsBulkUpdate mutation</s-heading>
-              <s-box
-                padding="base"
-                borderWidth="base"
-                borderRadius="base"
-                background="subdued"
-              >
-                <pre style={{ margin: 0 }}>
-                  <code>{JSON.stringify(fetcher.data.variant, null, 2)}</code>
-                </pre>
-              </s-box>
-            </s-stack>
-          </s-section>
-        )}
-      </s-section>
+        {error ? <ApiErrorBanner message={error} /> : null}
 
-      <s-section slot="aside" heading="App template specs">
-        <s-paragraph>
-          <s-text>Framework: </s-text>
-          <s-link href="https://reactrouter.com/" target="_blank">
-            React Router
-          </s-link>
-        </s-paragraph>
-        <s-paragraph>
-          <s-text>Interface: </s-text>
-          <s-link
-            href="https://shopify.dev/docs/api/app-home/using-polaris-components"
-            target="_blank"
-          >
-            Polaris web components
-          </s-link>
-        </s-paragraph>
-        <s-paragraph>
-          <s-text>API: </s-text>
-          <s-link
-            href="https://shopify.dev/docs/api/admin-graphql"
-            target="_blank"
-          >
-            GraphQL
-          </s-link>
-        </s-paragraph>
-        <s-paragraph>
-          <s-text>Database: </s-text>
-          <s-link href="https://www.prisma.io/" target="_blank">
-            Prisma
-          </s-link>
-        </s-paragraph>
-      </s-section>
+        {dashboard ? (
+          <>
+            <div className="admin-metrics-grid" aria-label="Gift card statistics">
+              <MetricCard
+                label="Total Gift Cards"
+                value={formatGiftCardCount(
+                  dashboard.total.count,
+                  dashboard.total.precision,
+                )}
+                footnote="All gift cards issued by Shopify"
+                icon="gift-card"
+              />
+              <MetricCard
+                label="Active Gift Cards"
+                value={formatGiftCardCount(
+                  dashboard.active.count,
+                  dashboard.active.precision,
+                )}
+                footnote="Cards Shopify reports as enabled"
+                icon="check-circle"
+              />
+              <MetricCard
+                label="Disabled Gift Cards"
+                value={formatGiftCardCount(
+                  dashboard.disabled.count,
+                  dashboard.disabled.precision,
+                )}
+                footnote="Cards Shopify reports as disabled"
+                icon="disabled"
+              />
+              <MetricCard
+                label="Outstanding Balance"
+                value={formatBalanceTotals(
+                  dashboard.outstandingByCurrency,
+                  dashboard.shopCurrencyCode,
+                )}
+                footnote="Sum of current balances on enabled cards"
+                icon="cash-dollar"
+              />
+            </div>
 
-      <s-section slot="aside" heading="Next steps">
-        <s-unordered-list>
-          <s-list-item>
-            Build an{" "}
-            <s-link
-              href="https://shopify.dev/docs/apps/getting-started/build-app-example"
-              target="_blank"
-            >
-              example app
-            </s-link>
-          </s-list-item>
-          <s-list-item>
-            Explore Shopify&apos;s API with{" "}
-            <s-link
-              href="https://shopify.dev/docs/apps/tools/graphiql-admin-api"
-              target="_blank"
-            >
-              GraphiQL
-            </s-link>
-          </s-list-item>
-        </s-unordered-list>
-      </s-section>
+            <s-section>
+              <div className="admin-section-heading">
+                <s-heading>Gift Card Management</s-heading>
+                <div className="admin-link-actions">
+                  <s-link href="/app/gift-cards">View All Gift Cards</s-link>
+                  <s-link href="/app/gift-cards">
+                    <s-icon type="search" size="small" /> Search Gift Cards
+                  </s-link>
+                  <s-link href="/app/transactions">Transaction History</s-link>
+                </div>
+              </div>
+            </s-section>
+
+            <s-section>
+              <div className="admin-section-heading">
+                <s-heading>Recently Issued Gift Cards</s-heading>
+                <s-link href="/app/gift-cards">View complete list</s-link>
+              </div>
+              <div className="admin-muted">
+                Showing the 10 most recently created cards returned by Shopify.
+                Card codes are masked.
+              </div>
+              <GiftCardTable cards={dashboard.recentCards} />
+            </s-section>
+          </>
+        ) : null}
+      </main>
     </s-page>
   );
 }
 
-export const headers: HeadersFunction = (headersArgs) => {
-  return boundary.headers(headersArgs);
-};
+function MetricCard({
+  label,
+  value,
+  footnote,
+  icon,
+}: {
+  label: string;
+  value: string;
+  footnote: string;
+  icon: "gift-card" | "check-circle" | "disabled" | "cash-dollar";
+}) {
+  return (
+    <section className="admin-metric-card" aria-label={label}>
+      <div className="admin-metric-card__top">
+        <span>{label}</span>
+        <span className="admin-metric-card__icon">
+          <s-icon type={icon} size="base" />
+        </span>
+      </div>
+      <strong className="admin-metric-card__value">{value}</strong>
+      <span className="admin-metric-card__footnote">{footnote}</span>
+    </section>
+  );
+}
+
+function formatBalanceTotals(
+  totals: Array<{ amount: string; currencyCode: string }>,
+  shopCurrencyCode: string,
+): string {
+  if (totals.length === 0) return formatMoney("0", shopCurrencyCode);
+  return totals
+    .map(({ amount, currencyCode }) => formatMoney(amount, currencyCode))
+    .join(" · ");
+}
+
+export const headers: HeadersFunction = (headersArgs) =>
+  boundary.headers(headersArgs);

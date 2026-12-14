@@ -1,0 +1,227 @@
+.admin-page {
+  display: grid;
+  gap: 1.25rem;
+  padding: 0.5rem 0 2rem;
+}
+
+.admin-page__intro {
+  max-width: 52rem;
+  color: #616a75;
+}
+
+.admin-page__actions,
+.admin-pagination,
+.admin-inline-meta {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.admin-page__actions {
+  justify-content: flex-end;
+}
+
+.admin-page__actions s-link,
+.admin-pagination s-link,
+.admin-section-heading s-link {
+  display: inline-flex;
+  min-height: 2.4rem;
+  align-items: center;
+  padding: 0.45rem 0.8rem;
+  border: 1px solid #c9cccf;
+  border-radius: 0.55rem;
+  background: #fff;
+  color: #202223;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.admin-page__actions s-link:hover,
+.admin-pagination s-link:hover,
+.admin-section-heading s-link:hover {
+  background: #f6f6f7;
+}
+
+.admin-metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+  gap: 1rem;
+}
+
+.admin-metric-card {
+  display: grid;
+  gap: 0.9rem;
+  min-height: 8.5rem;
+  padding: 1.1rem 1.25rem;
+  border: 1px solid #e3e5e7;
+  border-radius: 0.9rem;
+  background: #fff;
+  box-shadow: 0 1px 2px rgb(31 33 36 / 5%);
+}
+
+.admin-metric-card__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  color: #616a75;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.admin-metric-card__icon {
+  display: inline-flex;
+  width: 2.4rem;
+  height: 2.4rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.75rem;
+  background: #f1f5f9;
+  color: #334155;
+}
+
+.admin-metric-card__value {
+  color: #202223;
+  font-size: clamp(1.5rem, 2.4vw, 2rem);
+  font-weight: 650;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.admin-metric-card__footnote,
+.admin-muted {
+  color: #6d7175;
+  font-size: 0.875rem;
+}
+
+.admin-section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.admin-link-actions {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.admin-table-wrapper {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.gift-card-code-link {
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.admin-empty-state {
+  display: grid;
+  justify-items: center;
+  gap: 0.5rem;
+  padding: 2.5rem 1rem;
+  color: #616a75;
+  text-align: center;
+}
+
+.admin-filter-form {
+  display: grid;
+  grid-template-columns: minmax(15rem, 2fr) minmax(12rem, 1fr) auto;
+  align-items: end;
+  gap: 0.75rem;
+}
+
+.admin-filter-form__field {
+  display: grid;
+  gap: 0.4rem;
+  color: #30363b;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.admin-filter-form input,
+.admin-filter-form select {
+  width: 100%;
+  min-height: 2.6rem;
+  padding: 0.5rem 0.7rem;
+  border: 1px solid #8c9196;
+  border-radius: 0.5rem;
+  background: #fff;
+  color: #202223;
+  font: inherit;
+  font-weight: 400;
+}
+
+.admin-filter-form input:focus,
+.admin-filter-form select:focus {
+  border-color: #005bd3;
+  outline: 2px solid #91bcff;
+  outline-offset: 1px;
+}
+
+.admin-filter-form__help {
+  grid-column: 1 / 3;
+  color: #6d7175;
+  font-size: 0.8rem;
+  line-height: 1.4;
+}
+
+.admin-pagination {
+  justify-content: space-between;
+  padding-top: 0.75rem;
+}
+
+.admin-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: 1rem;
+}
+
+.admin-detail-card {
+  display: grid;
+  gap: 0.35rem;
+  padding: 1rem 1.1rem;
+  border: 1px solid #e3e5e7;
+  border-radius: 0.8rem;
+  background: #fff;
+}
+
+.admin-detail-card__label {
+  color: #616a75;
+  font-size: 0.85rem;
+}
+
+.admin-detail-card__value {
+  color: #202223;
+  font-size: 1.05rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.admin-note {
+  padding: 0.85rem 1rem;
+  border-radius: 0.6rem;
+  background: #f1f5f9;
+  color: #475569;
+  line-height: 1.5;
+}
+
+@media (max-width: 700px) {
+  .admin-filter-form {
+    grid-template-columns: 1fr;
+  }
+
+  .admin-filter-form__help {
+    grid-column: auto;
+  }
+
+  .admin-pagination {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
