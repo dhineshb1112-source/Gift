@@ -3,6 +3,7 @@
   "private": true,
   "scripts": {
     "build": "react-router build",
+    "build:gift-card-extension": "esbuild extensions/gift-card-recipient-popup/src/gift-card-recipient.js --bundle --minify --target=es2020 --outfile=extensions/gift-card-recipient-popup/assets/gift-card-recipient.js",
     "dev": "shopify app dev",
     "config:link": "shopify app config link",
     "generate": "shopify app generate",

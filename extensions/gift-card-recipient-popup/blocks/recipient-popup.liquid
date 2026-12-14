@@ -1,3 +1,13 @@
+{% if request.page_type == 'product' %}
+  <span
+    id="dgm-gift-card-recipient-config"
+    hidden
+    data-current-handle="{{ product.handle | default: '' | escape }}"
+    data-configured-handle="{{ settings.product_handle | default: '' | escape }}"
+    data-is-native-gift-card="{% if product and product.gift_card? %}true{% else %}false{% endif %}"
+  ></span>
+{% endif %}
+
 {% if request.page_type == 'product' and product and product.gift_card? and product.handle == settings.product_handle %}
   {% capture dgm_variants_json %}
     [{% for variant in product.variants %}{"id":{{ variant.id | json }},"price":{{ variant.price | json }},"formattedPrice":{{ variant.price | money | json }}}{% unless forloop.last %},{% endunless %}{% endfor %}]
@@ -6,6 +16,7 @@
   <div
     id="dgm-gift-card-recipient"
     class="dgm-gift-card-recipient"
+    data-product-id="{{ product.id }}"
     data-product-handle="{{ product.handle | escape }}"
     data-variants="{{ dgm_variants_json | strip | escape }}"
     data-error-generic="We couldn't add this gift card. Please check your details and try again."
