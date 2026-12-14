@@ -6,73 +6,29 @@
     if (debugEnabled) console.info("[DGM Gift Card]", stage, details);
   };
 
-  debug("script-loaded", { readyState: document.readyState });
-
-  let contextLogged = false;
-  let missingRootLogged = false;
-  let observer;
-  let observerTimeout;
-
   const initialize = () => {
-    const context = document.getElementById("dgm-gift-card-recipient-config");
-    if (!context) return false;
+    const config = document.getElementById("dgm-gift-card-recipient-config");
+    if (!config) return false;
 
-    const currentHandle = context.dataset.currentHandle || "";
-    const configuredHandle = context.dataset.configuredHandle || "";
-    const isNativeGiftCard = context.dataset.isNativeGiftCard === "true";
-    const productMatches =
-      isNativeGiftCard && currentHandle !== "" && currentHandle === configuredHandle;
-
-    if (!contextLogged) {
-      debug("liquid-target-check", {
+    const currentHandle = config.dataset.currentHandle || "";
+    const configuredHandle = config.dataset.configuredHandle || "";
+    const isNativeGiftCard = config.dataset.isNativeGiftCard === "true";
+    if (
+      !isNativeGiftCard ||
+      currentHandle !== "diva-catwalk-gift-card" ||
+      currentHandle !== configuredHandle
+    ) {
+      debug("product-not-targeted", {
         currentHandle,
         configuredHandle,
         isNativeGiftCard,
-        productMatches,
       });
-      contextLogged = true;
+      return true;
     }
-
-    if (!productMatches) return true;
 
     const root = document.getElementById("dgm-gift-card-recipient");
-    if (!root) {
-      if (!missingRootLogged) {
-        debug("target-matched-popup-root-missing");
-        missingRootLogged = true;
-      }
-      return false;
-    }
-
-    if (observer) observer.disconnect();
-    if (observerTimeout) window.clearTimeout(observerTimeout);
-    mount(root);
-    return true;
-  };
-
-  const start = () => {
-    if (initialize()) return;
-
-    observer = new MutationObserver(() => {
-      if (initialize()) observer.disconnect();
-    });
-    observer.observe(document.documentElement, { childList: true, subtree: true });
-    observerTimeout = window.setTimeout(() => {
-      observer.disconnect();
-      debug("embed-root-timeout", {
-        contextFound: Boolean(document.getElementById("dgm-gift-card-recipient-config")),
-      });
-    }, 15000);
-  };
-
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", start, { once: true });
-  } else {
-    start();
-  }
-
-  function mount(root) {
-    if (root.dataset.initialized === "true") return;
+    if (!root) return false;
+    if (root.dataset.initialized === "true") return true;
 
     let variants;
     try {
@@ -84,77 +40,32 @@
       );
     } catch {
       debug("variant-data-invalid");
-      return;
+      return true;
     }
     if (!variants.size) {
       debug("variant-data-empty");
-      return;
+      return true;
     }
 
-    root.dataset.initialized = "true";
     const dialog = root.querySelector(".dgm-dialog");
-    const recipientForm = root.querySelector(".dgm-recipient-form");
-    const status = root.querySelector(".dgm-status");
+    const slot = root.querySelector(".dgm-recipient-fields-slot");
+    const senderName = root.querySelector("#dgm-sender-name");
     const selection = root.querySelector(".dgm-selection");
-    const submitButton = root.querySelector(".dgm-submit");
-    const closeButton = root.querySelector(".dgm-dialog__close");
-    const viewCartButton = root.querySelector(".dgm-view-cart");
-    const sendOnInput = root.querySelector("#dgm-send-on");
-    const recipientNameInput = root.querySelector("#dgm-recipient-name");
-    const recipientEmailInput = root.querySelector("#dgm-recipient-email");
-    const senderNameInput = root.querySelector("#dgm-sender-name");
-    const messageInput = root.querySelector("#dgm-message");
-    const productId = root.dataset.productId || "";
-    let pending = null;
-    let busy = false;
-    let added = false;
-
+    const status = root.querySelector(".dgm-status");
+    const continueButton = root.querySelector(".dgm-submit");
+    const cancelButton = root.querySelector(".dgm-cancel");
     if (
       !dialog ||
-      !recipientForm ||
-      !status ||
+      !slot ||
+      !senderName ||
       !selection ||
-      !submitButton ||
-      !sendOnInput ||
-      !recipientNameInput ||
-      !recipientEmailInput ||
-      !senderNameInput ||
-      !messageInput ||
-      !viewCartButton
+      !status ||
+      !continueButton ||
+      !cancelButton
     ) {
       debug("popup-markup-incomplete");
-      return;
+      return true;
     }
-
-    const localDateString = (date) => {
-      const year = date.getFullYear();
-      const month = String(date.getMonth() + 1).padStart(2, "0");
-      const day = String(date.getDate()).padStart(2, "0");
-      return `${year}-${month}-${day}`;
-    };
-    const today = new Date();
-    const maxDate = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 90);
-    sendOnInput.min = localDateString(today);
-    sendOnInput.max = localDateString(maxDate);
-
-    const getSelectedVariant = (form) => {
-      const pickers = document.querySelectorAll("variant-picker");
-      const picker = Array.from(pickers).find((candidate) => {
-        return !productId || candidate.dataset.productId === productId;
-      });
-      const pickerVariantId = picker?.selectedOption?.dataset?.variantId;
-
-      if (pickerVariantId && variants.has(String(pickerVariantId))) {
-        return { variant: variants.get(String(pickerVariantId)), source: "variant-picker" };
-      }
-
-      const formVariantId = String(new FormData(form).get("id") || "");
-      if (variants.has(formVariantId)) {
-        return { variant: variants.get(formVariantId), source: "form-id" };
-      }
-
-      return { variant: null, source: picker ? "variant-picker-unresolved" : "form-id-unresolved" };
-    };
 
     const isCartAddForm = (form) => {
       if (!(form instanceof HTMLFormElement)) return false;
@@ -166,15 +77,33 @@
       }
     };
 
-    const getTargetForm = (form) => {
-      if (!isCartAddForm(form)) return null;
-      const formProductId = form.closest("product-form-component")?.dataset.productId;
-      const selected = getSelectedVariant(form);
-      const productMatches =
-        (productId !== "" && formProductId === productId) || Boolean(selected.variant);
+    const getSelectedVariant = (form) => {
+      const formVariantId = String(new FormData(form).get("id") || "");
+      return variants.has(formVariantId) ? variants.get(formVariantId) : null;
+    };
 
-      if (!productMatches) return null;
-      return { form, ...selected, productIdMatches: formProductId === productId };
+    const getTarget = (form) => {
+      if (!isCartAddForm(form)) return null;
+      const component = form.closest("product-form-component, product-form");
+      const componentProductId = component?.dataset.productId || "";
+      const variant = getSelectedVariant(form);
+      if (componentProductId !== root.dataset.productId && !variant)
+        return null;
+      return {
+        form,
+        component,
+        variant,
+        productIdMatched: componentProductId === root.dataset.productId,
+      };
+    };
+
+    const recipientElementFor = (form) => {
+      const email = form.querySelector('[name="properties[Recipient email]"]');
+      return (
+        email?.closest("recipient-form") ||
+        email?.closest(".recipient-form") ||
+        null
+      );
     };
 
     const setStatus = (message, kind = "") => {
@@ -182,80 +111,141 @@
       status.dataset.kind = kind;
     };
 
-    const markGiftCardForm = (form) => {
-      const target = getTargetForm(form);
-      if (!target) return false;
+    let pending = null;
+    let allowedNativeSubmit = null;
+
+    const configureNativeRecipientForm = (form) => {
+      const recipient = recipientElementFor(form);
+      const email = recipient?.querySelector(
+        '[name="properties[Recipient email]"]',
+      );
+      const name = recipient?.querySelector(
+        '[name="properties[Recipient name]"]',
+      );
+      const checkbox = recipient?.querySelector(
+        'input[type="checkbox"][name="properties[__shopify_send_gift_card_to_recipient]"]',
+      );
+      if (!recipient || !email || !name || !checkbox) return null;
+
+      email.type = "email";
+      email.required = true;
+      email.setAttribute("aria-required", "true");
+      name.required = true;
+      name.setAttribute("aria-required", "true");
+
+      const message = recipient.querySelector('[name="properties[Message]"]');
+      if (message) {
+        message.required = false;
+        message.removeAttribute("aria-required");
+        if (!message.maxLength || message.maxLength < 200)
+          message.maxLength = 200;
+      }
+
+      // Keep Dawn's native elements in place for recipient-form.js, but remove all
+      // scheduled-delivery fields from the submitted line item properties.
+      const sendOn = recipient.querySelector('[name="properties[Send on]"]');
+      if (sendOn) {
+        sendOn.value = "";
+        sendOn.removeAttribute("name");
+        sendOn.type = "hidden";
+        sendOn
+          .closest(".recipient-fields__field, .field--send-on")
+          ?.setAttribute("hidden", "");
+        sendOn.closest(".form__message")?.setAttribute("hidden", "");
+      }
+      const offset = recipient.querySelector(
+        '[name="properties[__shopify_offset]"]',
+      );
+      if (offset) {
+        offset.value = "";
+        offset.removeAttribute("name");
+      }
+
+      const checkboxLabel = checkbox.id
+        ? recipient.querySelector(`label[for="${CSS.escape(checkbox.id)}"]`)
+        : checkbox.closest("label");
+      const hiddenControl = recipient.querySelector(
+        'input[type="hidden"][name="properties[__shopify_send_gift_card_to_recipient]"]',
+      );
+      checkbox.classList.add("dgm-native-checkbox-hidden");
+      checkboxLabel?.classList.add("dgm-native-checkbox-hidden");
+      checkbox.value = "true";
+
+      // Moving the native component inside the dialog keeps every recipient field
+      // inside the original product form and preserves Shopify's form handler.
+      if (!form.id) form.id = `dgm-product-form-${root.dataset.productId}`;
       form.classList.add("dgm-gift-card-form");
-      return true;
+      form
+        .closest("product-form-component, product-form")
+        ?.classList.add("dgm-gift-card-form");
+      senderName.setAttribute("form", form.id);
+      form.append(dialog);
+      slot.append(recipient);
+
+      if (!checkbox.checked) {
+        checkbox.checked = true;
+        checkbox.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+      checkbox.disabled = false;
+      if (hiddenControl) hiddenControl.disabled = true;
+      [email, name, message].filter(Boolean).forEach((field) => {
+        field.disabled = false;
+      });
+      return { recipient, email, name, checkbox };
     };
 
-    const openDialog = (target, source) => {
+    const findTargetForms = () =>
+      Array.from(document.querySelectorAll('form[action*="/cart/add"]'))
+        .map(getTarget)
+        .filter(Boolean);
+
+    const openPopup = (target, submitter, source) => {
+      const native = configureNativeRecipientForm(target.form);
+      if (!native) {
+        setStatus(
+          "The native gift card recipient form could not be found. Please refresh and try again.",
+          "error",
+        );
+        debug("native-recipient-form-missing", { source });
+        return;
+      }
       pending = {
-        form: target.form,
+        ...target,
+        submitter,
+        native,
         variantId: target.variant ? String(target.variant.id) : "",
       };
-      added = false;
-      if (target.variant) {
-        selection.textContent = `Selected gift card: ${target.variant.formattedPrice}`;
-        setStatus("");
-      } else {
-        selection.textContent = "Selected gift card amount could not be confirmed.";
-        setStatus("Please select an available gift card amount, then try again.", "error");
-      }
-      submitButton.hidden = false;
-      submitButton.disabled = !target.variant;
-      submitButton.textContent = "Add gift card to cart";
-      viewCartButton.hidden = true;
+      selection.textContent = target.variant
+        ? `Selected gift card: ${target.variant.formattedPrice}`
+        : "Selected gift card amount could not be confirmed.";
+      setStatus("");
+      if (!dialog.open) dialog.showModal();
+      native.email.focus();
       debug("popup-opened", {
         source,
         variantMatched: Boolean(target.variant),
-        variantSource: target.source,
-        productIdMatched: target.productIdMatches,
+        productIdMatched: target.productIdMatched,
       });
-      if (!dialog.open) dialog.showModal();
-      if (target.variant) recipientNameInput.focus();
     };
-
-    const findMainProductForm = () => {
-      const forms = document.querySelectorAll('form[action*="/cart/add"]');
-      return Array.from(forms)
-        .map(getTargetForm)
-        .find((target) => target?.productIdMatches) || null;
-    };
-
-    const forms = document.querySelectorAll('form[action*="/cart/add"]');
-    let matchedFormCount = 0;
-    forms.forEach((form) => {
-      if (markGiftCardForm(form)) matchedFormCount += 1;
-    });
-    debug("forms-scanned", { cartAddForms: forms.length, targetForms: matchedFormCount });
-    if (matchedFormCount === 0) debug("no-target-cart-form-found");
-
-    const observer = new MutationObserver((records) => {
-      for (const record of records) {
-        for (const node of record.addedNodes) {
-          if (!(node instanceof Element)) continue;
-          if (node.matches('form[action*="/cart/add"]')) markGiftCardForm(node);
-          node.querySelectorAll?.('form[action*="/cart/add"]').forEach(markGiftCardForm);
-        }
-      }
-    });
-    observer.observe(document.documentElement, { childList: true, subtree: true });
 
     document.addEventListener(
       "click",
       (event) => {
-        const button = event.target instanceof Element
-          ? event.target.closest('button, input[type="submit"]')
-          : null;
+        const button =
+          event.target instanceof Element
+            ? event.target.closest('button, input[type="submit"]')
+            : null;
         if (!button) return;
 
-        let target = button.form ? getTargetForm(button.form) : null;
+        let target = button.form ? getTarget(button.form) : null;
         let source = "submit-button";
         if (!target) {
           const sticky = button.closest("sticky-add-to-cart");
-          if (sticky && sticky.dataset.productId === productId) {
-            target = findMainProductForm();
+          if (sticky && sticky.dataset.productId === root.dataset.productId) {
+            target =
+              findTargetForms().find(
+                (candidate) => candidate.productIdMatched,
+              ) || null;
             source = "sticky-add-to-cart";
           }
         }
@@ -263,14 +253,7 @@
 
         event.preventDefault();
         event.stopImmediatePropagation();
-        markGiftCardForm(target.form);
-        debug("add-click-intercepted", {
-          source,
-          variantMatched: Boolean(target.variant),
-          variantSource: target.source,
-          productIdMatched: target.productIdMatches,
-        });
-        openDialog(target, source);
+        openPopup(target, button, source);
       },
       true,
     );
@@ -278,133 +261,140 @@
     document.addEventListener(
       "submit",
       (event) => {
-        const target = getTargetForm(event.target);
+        const form = event.target;
+        if (form === allowedNativeSubmit) {
+          allowedNativeSubmit = null;
+          return;
+        }
+        const target = getTarget(form);
         if (!target) return;
-
         event.preventDefault();
         event.stopImmediatePropagation();
-        markGiftCardForm(target.form);
-        debug("form-submit-intercepted", {
-          variantMatched: Boolean(target.variant),
-          variantSource: target.source,
-          productIdMatched: target.productIdMatches,
-        });
-        openDialog(target, "form-submit");
+        openPopup(target, null, "form-submit");
       },
       true,
     );
 
-    closeButton?.addEventListener("click", () => dialog.close());
-    dialog.addEventListener("click", (event) => {
-      if (event.target === dialog) dialog.close();
-    });
+    continueButton.addEventListener("click", () => {
+      if (!pending) return;
+      const { form, submitter, native, variantId } = pending;
+      const senderValid = senderName.reportValidity();
+      const emailValid = native.email.reportValidity();
+      const recipientNameValid = native.name.reportValidity();
+      if (!senderValid || !emailValid || !recipientNameValid) return;
 
-    viewCartButton.addEventListener("click", () => {
-      const cartRoot = window.Shopify?.routes?.root || "/";
-      const cartPath = `${cartRoot.endsWith("/") ? cartRoot : `${cartRoot}/`}cart`;
-      window.location.assign(cartPath);
-    });
-
-    recipientForm.addEventListener("submit", async (event) => {
-      event.preventDefault();
-      if (busy || added || !pending) return;
-
-      recipientForm.reportValidity();
-      if (!recipientForm.checkValidity()) return;
-
-      const recipientName = recipientNameInput.value.trim();
-      const recipientEmail = recipientEmailInput.value.trim();
-      const senderName = senderNameInput.value.trim();
-      const sendOn = sendOnInput.value;
-      if (!recipientName || !recipientEmail || !senderName) {
-        setStatus("Enter the recipient name, a valid recipient email, and your name.", "error");
-        return;
-      }
-      if (sendOn && (sendOn < sendOnInput.min || sendOn > sendOnInput.max)) {
-        setStatus("Choose a delivery date from today through the next 90 days.", "error");
-        sendOnInput.focus();
-        return;
-      }
-
-      const currentSelection = getSelectedVariant(pending.form);
-      if (!currentSelection.variant) {
-        setStatus("Select an available gift card amount, then try again.", "error");
-        submitButton.disabled = true;
-        return;
-      }
-      if (String(currentSelection.variant.id) !== pending.variantId) {
-        pending.variantId = String(currentSelection.variant.id);
-        selection.textContent = `Selected gift card: ${currentSelection.variant.formattedPrice}`;
-        setStatus("The selected amount changed. Please confirm the details again.", "error");
-        submitButton.disabled = false;
-        debug("variant-changed-before-confirmation", { variantSource: currentSelection.source });
-        return;
-      }
-
-      busy = true;
-      submitButton.disabled = true;
-      submitButton.textContent = "Adding gift card…";
-      setStatus("Adding your gift card to the cart…");
-
-      try {
-        const data = new FormData(pending.form);
-        data.set("id", pending.variantId);
-        data.set("properties[Recipient email]", recipientEmail);
-        data.set("properties[Recipient name]", recipientName);
-        const message = messageInput.value.trim();
-        if (message) data.set("properties[Message]", message);
-        else data.delete("properties[Message]");
-        data.set("properties[Sender name]", senderName);
-        data.set("properties[__shopify_send_gift_card_to_recipient]", "true");
-        data.set("properties[__shopify_offset]", String(new Date().getTimezoneOffset()));
-        if (sendOn) data.set("properties[Send on]", sendOn);
-        else data.delete("properties[Send on]");
-
-        const cartRoot = window.Shopify?.routes?.root || "/";
-        const addUrl = new URL(`${cartRoot}cart/add.js`, window.location.origin);
-        const response = await fetch(addUrl, {
-          method: "POST",
-          headers: { Accept: "application/json" },
-          body: data,
-          credentials: "same-origin",
-        });
-
-        if (!response.ok) {
-          let message = root.dataset.errorGeneric || "We couldn't add this gift card. Please try again.";
-          try {
-            const result = await response.json();
-            if (typeof result.description === "string" && result.description.length < 300) {
-              message = result.description;
-            }
-          } catch {
-            // Keep the generic storefront-safe message when the response isn't JSON.
-          }
-          debug("cart-add-failed", { status: response.status });
-          throw new Error(message);
-        }
-
-        await response.json();
-        added = true;
-        debug("cart-add-succeeded");
-        setStatus("Your gift card is in the cart. Shopify will send it to the recipient after purchase.", "success");
-        submitButton.hidden = true;
-        viewCartButton.hidden = false;
-        viewCartButton.focus();
-      } catch (error) {
-        added = false;
+      const selected = getSelectedVariant(form);
+      if (!selected) {
         setStatus(
-          error instanceof Error
-            ? error.message
-            : root.dataset.errorGeneric || "We couldn't add this gift card. Please try again.",
+          "Select an available gift card amount, then try again.",
           "error",
         );
-        submitButton.disabled = false;
-        submitButton.textContent = "Add gift card to cart";
-      } finally {
-        busy = false;
+        return;
+      }
+      if (String(selected.id) !== variantId) {
+        pending.variantId = String(selected.id);
+        selection.textContent = `Selected gift card: ${selected.formattedPrice}`;
+        setStatus(
+          "The selected amount changed. Review it, then continue again.",
+          "error",
+        );
+        return;
+      }
+
+      native.checkbox.checked = true;
+      native.checkbox.disabled = false;
+      native.checkbox.dispatchEvent(new Event("change", { bubbles: true }));
+      allowedNativeSubmit = form;
+      pending = null;
+      dialog.close();
+      try {
+        if (
+          submitter instanceof HTMLElement &&
+          submitter.form === form &&
+          submitter.type === "submit"
+        ) {
+          form.requestSubmit(submitter);
+        } else {
+          form.requestSubmit();
+        }
+        if (allowedNativeSubmit === form) allowedNativeSubmit = null;
+        debug("native-product-submit-requested");
+      } catch {
+        allowedNativeSubmit = null;
+        setStatus(
+          "The gift card could not be submitted. Refresh the page and try again.",
+          "error",
+        );
+        dialog.showModal();
       }
     });
 
-    debug("popup-initialized", { variantCount: variants.size, productIdPresent: productId !== "" });
+    cancelButton.addEventListener("click", () => {
+      pending = null;
+      dialog.close();
+    });
+    dialog.addEventListener("click", (event) => {
+      if (event.target === dialog) {
+        pending = null;
+        dialog.close();
+      }
+    });
+
+    const markTargetForms = () => {
+      const forms = findTargetForms();
+      forms.forEach(({ form, component }) => {
+        form.classList.add("dgm-gift-card-form");
+        component?.classList.add("dgm-gift-card-form");
+      });
+      return forms;
+    };
+    const initialForms = markTargetForms();
+    const formObserver = new MutationObserver((records) => {
+      for (const record of records) {
+        for (const node of record.addedNodes) {
+          if (!(node instanceof Element)) continue;
+          if (node.matches('form[action*="/cart/add"]')) {
+            const target = getTarget(node);
+            target?.form.classList.add("dgm-gift-card-form");
+            target?.component?.classList.add("dgm-gift-card-form");
+          }
+          node
+            .querySelectorAll?.('form[action*="/cart/add"]')
+            .forEach((form) => {
+              const target = getTarget(form);
+              target?.form.classList.add("dgm-gift-card-form");
+              target?.component?.classList.add("dgm-gift-card-form");
+            });
+        }
+      }
+    });
+    formObserver.observe(document.documentElement, {
+      childList: true,
+      subtree: true,
+    });
+    debug("popup-initialized", {
+      targetForms: initialForms.length,
+      variantCount: variants.size,
+    });
+    root.dataset.initialized = "true";
+    return true;
+  };
+
+  const start = () => {
+    if (initialize()) return;
+    const observer = new MutationObserver(() => {
+      if (initialize()) observer.disconnect();
+    });
+    observer.observe(document.documentElement, {
+      childList: true,
+      subtree: true,
+    });
+    window.setTimeout(() => observer.disconnect(), 15000);
+  };
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", start, { once: true });
+  } else {
+    start();
   }
 })();

@@ -19,38 +19,35 @@
     data-product-id="{{ product.id }}"
     data-product-handle="{{ product.handle | escape }}"
     data-variants="{{ dgm_variants_json | strip | escape }}"
-    data-error-generic="We couldn't add this gift card. Please check your details and try again."
   >
     <dialog class="dgm-dialog" aria-labelledby="dgm-title" aria-describedby="dgm-description">
       <div class="dgm-dialog__panel">
-        <button class="dgm-dialog__close" type="button" aria-label="Close recipient form">&times;</button>
         <p class="dgm-eyebrow">A gift from Diva Catwalk</p>
         <h2 id="dgm-title">Send this gift card</h2>
-        <p id="dgm-description" class="dgm-description">Add recipient details before adding your gift card to the cart.</p>
+        <p id="dgm-description" class="dgm-description">
+          Add recipient details before continuing to your cart.
+        </p>
         <p class="dgm-selection" aria-live="polite"></p>
 
-        <form class="dgm-recipient-form" novalidate>
-          <label for="dgm-recipient-name">Recipient name <span aria-hidden="true">*</span></label>
-          <input id="dgm-recipient-name" name="recipient_name" type="text" autocomplete="name" maxlength="255" required>
+        <div class="dgm-recipient-fields-slot"></div>
 
-          <label for="dgm-recipient-email">Recipient email <span aria-hidden="true">*</span></label>
-          <input id="dgm-recipient-email" name="recipient_email" type="email" autocomplete="email" maxlength="254" required>
-
+        <div class="dgm-sender-field">
           <label for="dgm-sender-name">Your name <span aria-hidden="true">*</span></label>
-          <input id="dgm-sender-name" name="sender_name" type="text" autocomplete="name" maxlength="255" required>
+          <input
+            id="dgm-sender-name"
+            name="properties[Sender name]"
+            type="text"
+            autocomplete="name"
+            maxlength="255"
+            required
+          >
+        </div>
 
-          <label for="dgm-message">Personal message <span class="dgm-optional">(optional)</span></label>
-          <textarea id="dgm-message" name="message" rows="3" maxlength="200"></textarea>
-          <span class="dgm-help">Up to 200 characters.</span>
-
-          <label for="dgm-send-on">Delivery date <span class="dgm-optional">(optional)</span></label>
-          <input id="dgm-send-on" name="send_on" type="date">
-          <span class="dgm-help">Choose today or a date within the next 90 days.</span>
-
-          <p class="dgm-status" role="status" aria-live="polite"></p>
-          <button class="dgm-submit" type="submit">Add gift card to cart</button>
-          <button class="dgm-view-cart" type="button" hidden>View cart</button>
-        </form>
+        <p class="dgm-status" role="status" aria-live="polite"></p>
+        <div class="dgm-actions">
+          <button class="dgm-submit" type="button">Continue</button>
+          <button class="dgm-cancel" type="button">Cancel</button>
+        </div>
       </div>
     </dialog>
   </div>
