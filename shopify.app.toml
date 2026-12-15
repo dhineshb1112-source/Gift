@@ -1,7 +1,7 @@
 # Diva Gift Card Manager
 # Shopify app configuration
 
-client_id = "4935959f42bf29049df2a8d911b5515e"
+client_id = "d825e189b591ab358a314bc07b4c8972"
 name = "Diva Gift Card Manager"
 application_url = "https://diva-gift-card-manager.onrender.com"
 embedded = true
