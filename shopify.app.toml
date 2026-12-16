@@ -3,7 +3,7 @@
 
 client_id = "d825e189b591ab358a314bc07b4c8972"
 name = "Diva Gift Card Manager"
-application_url = "https://diva-gift-card-manager.onrender.com"
+application_url = "https://gift-4tsy.onrender.com/"
 embedded = true
 
 [build]
@@ -26,5 +26,5 @@ scopes = "read_gift_cards,write_gift_cards,read_gift_card_transactions"
 
 [auth]
 redirect_urls = [
-  "https://diva-gift-card-manager.onrender.com/auth/callback"
+  "https://gift-4tsy.onrender.com/auth/callback"
 ]
